@@ -42,7 +42,7 @@ jobs:
       app-name: defi-lending-api
       image-name: defi-lending-api
       workload-dir: workloads/defi-lending
-      node-version: "22"
+      node-version: "26.14.0"
       application: defi-lending
       rebuild_reason: ${{ github.event.inputs.rebuild_reason || '' }}
       cve_ids: ${{ github.event.inputs.cve_ids || '' }}
