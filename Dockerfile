@@ -6,10 +6,9 @@ COPY . .
 RUN npm run build
 
 FROM node:26.15.1-alpine AS production
-WORKDIR /app
-# Patch base-image OS packages: CVE-2026-124747 (HIGH) in busybox/ssl_client
-# 1.38.0-r9, fixed upstream in busybox 1.38.0-r12+ (Alpine 3.25 main).
+# Patch base-image OS packages (e.g. CVE-2026-124747 in busybox 1.38.0-r9).
 RUN apk upgrade --no-cache
+WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev \
     && npm cache clean --force \
