@@ -104,6 +104,10 @@ function parseQuery(req: Request): QueryParams {
   const symbols = parseSymbols(q.symbols);
   const stablecoin =
     q.stablecoin === "true" ? true : q.stablecoin === "false" ? false : undefined;
+  const kind =
+    q.kind === "lending" || q.kind === "vault" ? q.kind : undefined;
+  const campaign =
+    q.campaign === "true" ? true : q.campaign === "false" ? false : undefined;
 
   return {
     chain: q.chain ? String(q.chain).toLowerCase() : undefined,
@@ -111,6 +115,8 @@ function parseQuery(req: Request): QueryParams {
     symbol: symbol || undefined,
     symbols: symbols.length > 0 ? symbols : undefined,
     stablecoin,
+    kind,
+    campaign,
     sortBy,
     order,
     limit,
@@ -148,6 +154,8 @@ function filterPools(pools: Pool[], params: QueryParams): Pool[] {
       return false;
     }
     if (params.stablecoin !== undefined && p.stablecoin !== params.stablecoin) return false;
+    if (params.kind && (p.kind ?? "lending") !== params.kind) return false;
+    if (params.campaign !== undefined && Boolean(p.campaign) !== params.campaign) return false;
     if (params.minTvl > 0 && p.tvl < params.minTvl) return false;
     return true;
   });
@@ -156,8 +164,19 @@ function filterPools(pools: Pool[], params: QueryParams): Pool[] {
 function sortPools(pools: Pool[], sortBy: string, order: string): void {
   const key = sortBy as keyof Pool;
   pools.sort((a, b) => {
-    const va = Number(a[key]) || 0;
-    const vb = Number(b[key]) || 0;
+    const va = sortableValue(a, key);
+    const vb = sortableValue(b, key);
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
     return order === "asc" ? va - vb : vb - va;
   });
+}
+
+function sortableValue(pool: Pool, key: keyof Pool): number | null {
+  if (key === "apyBorrow" && pool.apyBaseBorrow == null && pool.apyRewardBorrow == null) {
+    return null;
+  }
+  const value = Number(pool[key]);
+  return Number.isFinite(value) ? value : null;
 }

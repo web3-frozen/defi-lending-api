@@ -192,6 +192,97 @@ describe("Pool Routes", () => {
   });
 });
 
+describe("Vault and campaign filters", () => {
+  const poolsWithVaults: Pool[] = [
+    ...mockPools,
+    {
+      id: "vault-1",
+      chain: "solana",
+      project: "jupiter-lend",
+      symbol: "USDGO",
+      market: "Earn",
+      kind: "vault",
+      tvl: 1_000_000,
+      apyBase: 9.65,
+      apyReward: null,
+      apy: 9.65,
+      apyMean30d: 9.5,
+      apyBaseBorrow: null,
+      apyRewardBorrow: null,
+      apyBorrow: 0,
+      ltv: 0,
+      totalSupplyUsd: 1_000_000,
+      totalBorrowUsd: 0,
+      stablecoin: true,
+    },
+    {
+      id: "campaign-1",
+      chain: "ethereum",
+      project: "ember",
+      symbol: "USDC",
+      market: "Bitwise Premium+ RWA",
+      kind: "vault",
+      campaign: {
+        provider: "Binance Wallet",
+        name: "RWA Earn Season",
+        startsAt: "2026-12-01T00:00:00.000Z",
+        endsAt: "2027-01-29T23:59:59.000Z",
+        url: "https://www.binance.com/en/events/rwa-season-defi",
+        reward: "$300K USDC boosted APR",
+      },
+      tvl: 30_000_000,
+      apyBase: 8.9,
+      apyReward: null,
+      apy: 8.9,
+      apyMean30d: 10.3,
+      apyBaseBorrow: null,
+      apyRewardBorrow: null,
+      apyBorrow: 0,
+      ltv: 0,
+      totalSupplyUsd: 30_000_000,
+      totalBorrowUsd: 0,
+      stablecoin: true,
+    },
+  ];
+
+  const app = express();
+  const cache = new PoolCache(60_000, async () => poolsWithVaults);
+  app.use("/api", createPoolRouter(cache));
+
+  it("filters vaults with kind=vault", async () => {
+    const res = await request(app).get("/api/pools?kind=vault");
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((p: Pool) => p.id).sort()).toEqual(["campaign-1", "vault-1"]);
+  });
+
+  it("filters lending markets with kind=lending", async () => {
+    const res = await request(app).get("/api/pools?kind=lending");
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(4);
+    expect(res.body.data.every((p: Pool) => (p.kind ?? "lending") === "lending")).toBe(true);
+  });
+
+  it("filters campaigns with campaign=true", async () => {
+    const res = await request(app).get("/api/pools?campaign=true");
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((p: Pool) => p.id)).toEqual(["campaign-1"]);
+    expect(res.body.data[0].campaign.provider).toBe("Binance Wallet");
+  });
+
+  it("excludes campaigns with campaign=false", async () => {
+    const res = await request(app).get("/api/pools?campaign=false");
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(5);
+    expect(res.body.data.every((p: Pool) => !p.campaign)).toBe(true);
+  });
+
+  it("sorts vaults without a borrow market last when sorting by borrow rate", async () => {
+    const res = await request(app).get("/api/pools?sort=apyBorrow&order=asc");
+    expect(res.status).toBe(200);
+    expect(res.body.data.slice(-2).every((p: Pool) => p.apyBaseBorrow == null)).toBe(true);
+  });
+});
+
 describe("Health Routes", () => {
   it("GET /healthz returns ok", async () => {
     const cache = new PoolCache(60_000, async () => []);

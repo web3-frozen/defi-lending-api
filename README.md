@@ -1,6 +1,13 @@
 # DeFi Lending API
 
-Lending markets from DeFiLlama. The API joins `https://yields.llama.fi/pools` with `https://yields.llama.fi/lendBorrow` and keeps every chain in that join. There is no chain whitelist.
+Lending markets and supply-only vaults from DeFiLlama. The API joins `https://yields.llama.fi/pools` with `https://yields.llama.fi/lendBorrow` and keeps every chain in that join. There is no chain whitelist.
+
+It also includes:
+
+- Jupiter Lend Earn vaults (supply-only pools not present in `/lendBorrow`)
+- Active Binance Wallet limited-time campaigns, mapped to their underlying DeFiLlama pool in `src/services/binanceWalletCampaigns.ts`
+
+Campaign rows expose the DeFiLlama base APY. The promotional reward is metadata only: DeFiLlama does not publish the boosted APR, so it is not added to `apy`. Update the campaign map when Binance Wallet launches or ends a campaign; expired entries are filtered out automatically.
 
 Live site: https://lending.dummysui.monster/
 
@@ -34,6 +41,8 @@ If DeFiLlama reports only a headline APY, `apyBase` and `apyReward` stay null. D
 | `chain` | lowercase chain key | For example `ethereum`, `op mainnet` |
 | `symbol` | ticker substring | `usdc` matches `USDC` |
 | `stablecoin` | `true` or `false` | Omit for both |
+| `kind` | `lending` or `vault` | Omit for both |
+| `campaign` | `true` or `false` | `true` returns Binance Wallet campaign pools |
 | `project` | protocol slug | |
 | `minTvl` | USD number | Applied before the row limit |
 | `sort` | `tvl`, `apy`, `apyBorrow`, `ltv` | Default `tvl` |

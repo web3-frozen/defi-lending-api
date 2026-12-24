@@ -1,4 +1,16 @@
-/** Pool represents a single lending pool from a DeFi protocol. */
+export type PoolKind = "lending" | "vault";
+
+export interface Campaign {
+  provider: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  url: string;
+  reward?: string;
+  minimum?: string;
+}
+
+/** Pool represents a single lending market or supply-only vault from a DeFi protocol. */
 export interface Pool {
   id: string;
   chain: string;
@@ -8,6 +20,9 @@ export interface Pool {
   protocolTwitter?: string;
   protocolGithub?: string;
   symbol: string;
+  market?: string;
+  kind?: PoolKind;
+  campaign?: Campaign;
   tvl: number;
   apyBase: number | null;
   apyReward: number | null;
@@ -48,6 +63,8 @@ export interface QueryParams {
   symbol?: string;
   symbols?: string[];
   stablecoin?: boolean;
+  kind?: PoolKind;
+  campaign?: boolean;
   sortBy: "tvl" | "apy" | "apyMean30d" | "apyBorrow" | "ltv";
   order: "asc" | "desc";
   limit: number;
@@ -60,6 +77,7 @@ export interface LlamaPool {
   chain: string;
   project: string;
   symbol: string;
+  poolMeta?: string | null;
   tvlUsd: number;
   apy: number | null;
   apyBase: number | null;

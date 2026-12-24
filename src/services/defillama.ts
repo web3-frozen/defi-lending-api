@@ -1,11 +1,18 @@
 import type {
   LlamaPoolsResponse,
+  LlamaPool,
   LlamaProtocol,
   LlamaBorrowEntry,
   Pool,
+  PoolKind,
 } from "../types/index.js";
 import { recordExternalRequest } from "../metrics.js";
 import { borrowRate, supplyRate } from "./rates.js";
+import {
+  BINANCE_WALLET_CAMPAIGNS,
+  isCampaignActive,
+  type BinanceWalletCampaign,
+} from "./binanceWalletCampaigns.js";
 
 const POOLS_URL = "https://yields.llama.fi/pools";
 const LEND_BORROW_URL = "https://yields.llama.fi/lendBorrow";
@@ -20,6 +27,14 @@ export function normalizeChain(raw: string): string {
   if (lower === "avax" || lower === "avalanche") return "avalanche";
   if (lower === "optimism" || lower === "op mainnet") return "op mainnet";
   return lower;
+}
+
+/**
+ * Jupiter Lend's supply-only Earn vaults live in /pools but not /lendBorrow.
+ * Their poolMeta is "Earn" or "Earn (Some Market)".
+ */
+export function isJupiterEarnVault(pool: LlamaPool): boolean {
+  return pool.project === "jupiter-lend" && /^Earn\b/i.test(pool.poolMeta ?? "");
 }
 
 async function fetchExternal(operation: string, url: string): Promise<Response> {
@@ -50,11 +65,13 @@ async function fetchExternal(operation: string, url: string): Promise<Response> 
 }
 
 /**
- * Fetches lending pools by joining /pools and /lendBorrow.
- * A pool is a lending pool if it appears in /lendBorrow.
- * Every chain in that join is included.
+ * Fetches pools from DeFiLlama:
+ * - every pool in the /lendBorrow join (supply + borrow markets)
+ * - supply-only Jupiter Lend Earn vaults
+ * - active Binance Wallet campaign pools (including campaigns on lending markets)
+ * Every chain is included.
  */
-export async function fetchLendingPools(): Promise<Pool[]> {
+export async function fetchLendingPools(now: Date = new Date()): Promise<Pool[]> {
   const [poolsRes, borrowRes, protocolsRes] = await Promise.all([
     fetchExternal("pools", POOLS_URL),
     fetchExternal("lend_borrow", LEND_BORROW_URL),
@@ -84,15 +101,27 @@ export async function fetchLendingPools(): Promise<Pool[]> {
     borrowMap.set(entry.pool, entry);
   }
 
+  const campaignMap = new Map<string, BinanceWalletCampaign>();
+  for (const config of BINANCE_WALLET_CAMPAIGNS) {
+    if (isCampaignActive(config.campaign, now)) {
+      campaignMap.set(config.poolId, config);
+    }
+  }
+
   const pools: Pool[] = [];
 
   for (const p of poolsData.data) {
     const borrow = borrowMap.get(p.pool);
-    if (!borrow) continue;
-    const protocol = protocolMap.get(p.project.toLowerCase());
+    const campaignConfig = campaignMap.get(p.pool);
+    const includeAsVault = isJupiterEarnVault(p) || campaignConfig != null;
+    if (!borrow && !includeAsVault) continue;
 
+    const protocol = protocolMap.get(p.project.toLowerCase());
     const supply = supplyRate(p.apy ?? null, p.apyBase, p.apyReward);
-    const borrowParts = borrowRate(borrow.apyBaseBorrow, borrow.apyRewardBorrow);
+    const borrowParts = borrow
+      ? borrowRate(borrow.apyBaseBorrow, borrow.apyRewardBorrow)
+      : borrowRate(null, null);
+    const kind: PoolKind = borrow ? "lending" : "vault";
 
     pools.push({
       id: p.pool,
@@ -102,7 +131,10 @@ export async function fetchLendingPools(): Promise<Pool[]> {
       protocolUrl: normalizeExternalUrl(protocol?.url),
       protocolTwitter: normalizeTwitterUrl(protocol?.twitter),
       protocolGithub: normalizeGithubUrl(protocol?.github),
-      symbol: p.symbol,
+      symbol: campaignConfig?.symbol ?? p.symbol,
+      market: campaignConfig?.market ?? optionalString(p.poolMeta),
+      kind,
+      campaign: campaignConfig?.campaign,
       tvl: p.tvlUsd,
       apyBase: supply.base,
       apyReward: supply.reward,
@@ -111,10 +143,10 @@ export async function fetchLendingPools(): Promise<Pool[]> {
       apyBaseBorrow: borrowParts.base,
       apyRewardBorrow: borrowParts.reward,
       apyBorrow: borrowParts.total,
-      ltv: borrow.ltv ?? 0,
-      totalSupplyUsd: borrow.totalSupplyUsd ?? p.tvlUsd,
-      totalBorrowUsd: borrow.totalBorrowUsd ?? 0,
-      stablecoin: p.stablecoin,
+      ltv: borrow?.ltv ?? 0,
+      totalSupplyUsd: borrow?.totalSupplyUsd ?? p.tvlUsd,
+      totalBorrowUsd: borrow?.totalBorrowUsd ?? 0,
+      stablecoin: campaignConfig?.stablecoin ?? p.stablecoin,
     });
   }
 
