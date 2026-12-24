@@ -20,6 +20,7 @@ export interface Pool {
   protocolTwitter?: string;
   protocolGithub?: string;
   symbol: string;
+  assetLabel?: string;
   market?: string;
   kind?: PoolKind;
   campaign?: Campaign;

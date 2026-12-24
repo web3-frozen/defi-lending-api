@@ -13,6 +13,8 @@ export interface BinanceWalletCampaign {
   poolId: string;
   /** Override the display/filter symbol when DeFiLlama reports the receipt token. */
   symbol?: string;
+  /** Optional display-only asset label when the subscription mints a receipt token. */
+  assetLabel?: string;
   /** Override the DeFiLlama poolMeta when it is empty or not user-facing. */
   market?: string;
   /** Override stablecoin classification when the deposit asset is a stablecoin. */
@@ -93,7 +95,8 @@ export const BINANCE_WALLET_CAMPAIGNS: BinanceWalletCampaign[] = [
   {
     poolId: "c8fd570f-2b68-5e83-8bb1-74932b972b28",
     symbol: "USDT",
-    market: "USDD Strategy · sUSDD",
+    assetLabel: "USDT → sUSDD",
+    market: "USDD Strategy",
     stablecoin: true,
     campaign: {
       provider: "Binance Wallet",

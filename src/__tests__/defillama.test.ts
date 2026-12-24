@@ -59,6 +59,18 @@ const pools: LlamaPool[] = [
     stablecoin: false,
   },
   {
+    pool: "c8fd570f-2b68-5e83-8bb1-74932b972b28",
+    chain: "Ethereum",
+    project: "usdd",
+    symbol: "SUSDD",
+    poolMeta: null,
+    tvlUsd: 151_000_000,
+    apy: 4,
+    apyBase: 4,
+    apyReward: null,
+    stablecoin: true,
+  },
+  {
     pool: "not-included",
     chain: "Ethereum",
     project: "some-dex",
@@ -120,7 +132,7 @@ describe("fetchLendingPools", () => {
     const result = await fetchLendingPools(NOW);
     const byId = new Map(result.map((pool) => [pool.id, pool]));
 
-    expect(result).toHaveLength(4);
+    expect(result).toHaveLength(5);
     expect(byId.get("lending-1")?.kind).toBe("lending");
     expect(byId.get("lending-1")?.apyBorrow).toBe(5);
 
@@ -141,6 +153,12 @@ describe("fetchLendingPools", () => {
     expect(plume?.stablecoin).toBe(true);
     expect(plume?.market).toBe("BlackOpal LiquidStone II · nOPAL");
 
+    const usdd = byId.get("c8fd570f-2b68-5e83-8bb1-74932b972b28");
+    expect(usdd?.symbol).toBe("USDT");
+    expect(usdd?.assetLabel).toBe("USDT → sUSDD");
+    expect(usdd?.market).toBe("USDD Strategy");
+    expect(usdd?.campaign?.name).toBe("USDD Strategy Season 10");
+
     expect(byId.has("not-included")).toBe(false);
   });
 
@@ -153,6 +171,7 @@ describe("fetchLendingPools", () => {
     expect(ids).toContain("jupiter-earn-1");
     expect(ids).not.toContain("4baffe9f-7acf-5520-b1b1-bbe1dc09ff1c");
     expect(ids).not.toContain("8f1e17de-9314-5111-aef9-fac7cdab0160");
+    expect(ids).not.toContain("c8fd570f-2b68-5e83-8bb1-74932b972b28");
   });
 });
 

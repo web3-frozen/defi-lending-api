@@ -132,6 +132,7 @@ export async function fetchLendingPools(now: Date = new Date()): Promise<Pool[]>
       protocolTwitter: normalizeTwitterUrl(protocol?.twitter),
       protocolGithub: normalizeGithubUrl(protocol?.github),
       symbol: campaignConfig?.symbol ?? p.symbol,
+      assetLabel: campaignConfig?.assetLabel,
       market: campaignConfig?.market ?? optionalString(p.poolMeta),
       kind,
       campaign: campaignConfig?.campaign,
